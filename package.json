@@ -1,0 +1,24 @@
+{
+  "name": "grab-codev",
+  "version": "1.0.0",
+  "description": "Advanced GitHub code search tool",
+  "main": "index.js",
+  "scripts": {
+    "build": "cd client && npm run build",
+    "preview": "cd client && npm run preview",
+    "dev": "concurrently \"npm run start:server\" \"npm run start:client\"",
+    "start:server": "cd server && node index.js",
+    "start:client": "cd client && npm run dev"
+  },
+  "keywords": ["github", "search", "code", "react", "api"],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "dependencies": {
+    "@octokit/rest": "^20.0.2",
+    "dotenv": "^16.3.1"
+  }
+}
