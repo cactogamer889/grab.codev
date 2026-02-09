@@ -7,15 +7,23 @@
     "build": "cd client && npm run build",
     "preview": "cd client && npm run preview",
     "dev": "concurrently \"npm run start:server\" \"npm run start:client\"",
+    "electron": "electron .",
     "start:server": "cd server && node index.js",
     "start:client": "cd client && npm run dev"
   },
-  "keywords": ["github", "search", "code", "react", "api"],
+  "keywords": [
+    "github",
+    "search",
+    "code",
+    "react",
+    "api"
+  ],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
-    "concurrently": "^8.2.2"
+    "concurrently": "^8.2.2",
+    "electron": "^40.2.1"
   },
   "dependencies": {
     "@octokit/rest": "^20.0.2",
