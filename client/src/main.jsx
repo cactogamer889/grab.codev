@@ -3,8 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 
-// Disable DevTools shortcuts and right-click
-document.addEventListener('contextmenu', (e) => e.preventDefault());
+// Block DevTools shortcuts only — right-click stays so results can be copied.
 document.addEventListener('keydown', (e) => {
   if (
     e.key === 'F12' ||
