@@ -109,13 +109,16 @@ async function ddgLite(query) {
   const res = await request('https://lite.duckduckgo.com/lite/', {
     method: 'POST',
     body,
+    timeout: 4000,
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Referer: 'https://lite.duckduckgo.com/' }
   });
+  if (res.status === 202 || /anomaly-modal|captcha/i.test(res.text)) return null;
   return parseDdg(res.text);
 }
 
 async function ddgHtml(query) {
-  const res = await request(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}&kl=wt-wt`);
+  const res = await request(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}&kl=wt-wt`, { timeout: 4000 });
+  if (res.status === 202 || /anomaly-modal|captcha/i.test(res.text)) return null;
   return parseDdg(res.text);
 }
 
@@ -131,13 +134,23 @@ function ddgGate(fn) {
   return run;
 }
 
+let ddgBlockedUntil = 0;
+
 async function ddg(query) {
+  if (Date.now() < ddgBlockedUntil) return [];
   const attempts = [[ddgLite, 0], [ddgLite, 1400], [ddgHtml, 400]];
   for (const [fn, wait] of attempts) {
-    const rows = await ddgGate(() => fn(query)).catch(() => []);
+    const rows = await ddgGate(() => fn(query)).catch(() => null);
+    if (rows === null) {
+      // a throttle page, not an empty result: retrying this attempt is pointless
+      ddgBlockedUntil = Date.now() + 5 * 60 * 1000;
+      return [];
+    }
     if (rows.length) return rows;
     if (wait) await sleep(wait);
   }
+  // DDG is throttling this IP: stop paying its retries for the next 5 minutes
+  ddgBlockedUntil = Date.now() + 5 * 60 * 1000;
   return [];
 }
 
@@ -177,15 +190,9 @@ async function bing(query) {
   return parseBing(res.text);
 }
 
-let ddgBlockedUntil = 0;
-
 async function webSearch(query) {
-  if (Date.now() < ddgBlockedUntil) return bing(query).catch(() => []);
   const rows = await ddg(query);
-  if (rows.length) return rows;
-  // DDG is throttling this IP: stop paying its retries for the next 5 minutes
-  ddgBlockedUntil = Date.now() + 5 * 60 * 1000;
-  return bing(query).catch(() => []);
+  return rows.length ? rows : bing(query).catch(() => []);
 }
 
 /* ------------------------------------------------------------- repos --- */

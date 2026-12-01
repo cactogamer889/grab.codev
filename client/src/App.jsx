@@ -480,7 +480,7 @@ export default function App() {
       <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-[#07070b]/85 backdrop-blur-xl">
         <div className="mx-auto w-full max-w-6xl px-4">
           <div className="flex items-center gap-3 py-3">
-            <button onClick={() => { setPhase('idle'); setResults([]); setError(null); setQuery(''); }} className="flex shrink-0 items-center gap-2.5" title="Reset">
+            <button type="button" onClick={() => { setPhase('idle'); setResults([]); setError(null); setQuery(''); }} className="flex shrink-0 items-center gap-2.5" title="Reset">
               <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-emerald-500 to-violet-600 shadow-lg shadow-emerald-900/30">
                 <img src={logoUrl} alt="" className="h-full w-full object-contain" />
               </span>
@@ -502,7 +502,7 @@ export default function App() {
                 }`}
               />
               <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
-                <button
+                <button type="button"
                   type="button"
                   onClick={() => setShowFilters((v) => !v)}
                   className={`relative grid h-8 w-8 place-items-center rounded-lg transition ${showFilters || activeFilters ? 'bg-emerald-500/15 text-emerald-300' : 'text-zinc-500 hover:bg-white/5 hover:text-zinc-300'}`}
@@ -512,11 +512,11 @@ export default function App() {
                   {activeFilters > 0 && <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-emerald-400" />}
                 </button>
                 {busy ? (
-                  <button type="button" onClick={cancel} className="grid h-8 w-8 place-items-center rounded-lg bg-rose-500/15 text-rose-300 transition hover:bg-rose-500/25" title="Cancel">
+                  <button type="button" type="button" onClick={cancel} className="grid h-8 w-8 place-items-center rounded-lg bg-rose-500/15 text-rose-300 transition hover:bg-rose-500/25" title="Cancel">
                     <X className="h-3.5 w-3.5" />
                   </button>
                 ) : (
-                  <button type="submit" disabled={!query.trim()} className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500 text-zinc-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-zinc-500" title="Search">
+                  <button type="button" KEEPSUBMIT disabled={!query.trim()} className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500 text-zinc-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-zinc-500" title="Search">
                     <ArrowUpRight className="h-4 w-4" />
                   </button>
                 )}
@@ -528,7 +528,7 @@ export default function App() {
                 <Dot tone={statusTone} />
                 <span className="max-w-[150px] truncate text-[11px] font-semibold text-zinc-400">{statusText}</span>
               </div>
-              <button onClick={() => setShowInfo(true)} className="grid h-8 w-8 place-items-center rounded-lg text-zinc-500 transition hover:bg-white/5 hover:text-zinc-200" title="About">
+              <button type="button" onClick={() => setShowInfo(true)} className="grid h-8 w-8 place-items-center rounded-lg text-zinc-500 transition hover:bg-white/5 hover:text-zinc-200" title="About">
                 <Settings className="h-4 w-4" />
               </button>
             </div>
@@ -540,7 +540,7 @@ export default function App() {
                 { id: 'sources', label: 'Sources', icon: Code2, tone: 'emerald' },
                 { id: 'shopping', label: 'Shopping', icon: ShoppingCart, tone: 'violet' }
               ].map(({ id, label, icon: Icon, tone }) => (
-                <button
+                <button type="button"
                   key={id}
                   onClick={() => setMode(id)}
                   className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider transition ${
@@ -567,7 +567,7 @@ export default function App() {
               <div className="flex flex-wrap items-center gap-2">
                 {mode === 'sources'
                   ? SOURCE_CATEGORIES.map(({ value, label, icon: Icon }) => (
-                    <button
+                    <button type="button"
                       key={value}
                       onClick={() => setFilters((f) => ({ ...f, category: f.category === value ? '' : value }))}
                       className={`flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-semibold transition ${
@@ -580,7 +580,7 @@ export default function App() {
                     </button>
                   ))
                   : STORES.map((store) => (
-                    <button
+                    <button type="button"
                       key={store}
                       onClick={() => setFilters((f) => ({ ...f, store: f.store === store ? '' : store }))}
                       className={`flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-semibold transition ${
@@ -637,7 +637,7 @@ export default function App() {
                   <span className="w-3 text-[10px] font-bold text-zinc-400">{filters.minRating}</span>
                 </div>
                 {activeFilters > 0 && (
-                  <button
+                  <button type="button"
                     onClick={() => setFilters({ category: '', store: '', freeOnly: false, freeShipping: false, maxPrice: '', minRating: 0 })}
                     className="ml-auto flex items-center gap-1 text-[10px] font-bold text-rose-400 hover:text-rose-300"
                   >
@@ -655,7 +655,7 @@ export default function App() {
           <div className="mb-5 flex items-start gap-3 rounded-xl border border-rose-500/20 bg-rose-500/[0.07] p-3.5 text-rose-200">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <p className="flex-1 text-[13px] leading-relaxed">{error}</p>
-            <button onClick={() => setError(null)} className="grid h-6 w-6 place-items-center rounded-md text-rose-300/70 hover:bg-rose-500/10 hover:text-rose-200">
+            <button type="button" onClick={() => setError(null)} className="grid h-6 w-6 place-items-center rounded-md text-rose-300/70 hover:bg-rose-500/10 hover:text-rose-200">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -686,7 +686,7 @@ export default function App() {
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
               {SUGGESTIONS[mode].map((s) => (
-                <button
+                <button type="button"
                   key={s}
                   onClick={() => runSearch(s)}
                   className="rounded-full border border-white/[0.07] bg-white/[0.03] px-3 py-1.5 text-[11px] font-semibold text-zinc-400 transition hover:border-emerald-500/30 hover:bg-emerald-500/[0.07] hover:text-emerald-200"
@@ -746,7 +746,7 @@ export default function App() {
                 {filtered.length} of {results.length} results
               </h2>
               <span className="text-[10px] font-semibold text-zinc-600">for “{query}”</span>
-              <button onClick={() => runSearch()} className="ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-bold text-zinc-500 transition hover:bg-white/5 hover:text-zinc-200">
+              <button type="button" onClick={() => runSearch()} className="ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-bold text-zinc-500 transition hover:bg-white/5 hover:text-zinc-200">
                 <RefreshCw className="h-3 w-3" /> search again
               </button>
             </div>
@@ -856,7 +856,7 @@ export default function App() {
 
                         <div className="mt-2.5 flex items-center gap-2">
                           {(item.pros.length > 0 || item.cons.length > 0 || item.specs.length > 0 || item.bestFor) && (
-                            <button
+                            <button type="button"
                               onClick={() => setExpanded(isOpen ? null : item.id)}
                               className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500 transition hover:text-zinc-200"
                             >
@@ -908,7 +908,7 @@ export default function App() {
       {/* footer: logs + status */}
       <footer className="border-t border-white/[0.06] bg-black/30">
         <div className="mx-auto w-full max-w-6xl px-4">
-          <button
+          <button type="button"
             onClick={() => setShowLogs((v) => !v)}
             className="flex w-full items-center gap-2 py-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-500 transition hover:text-zinc-300"
           >
@@ -944,7 +944,7 @@ export default function App() {
               <Dot tone={statusTone} /> {statusText}
             </span>
             {logs.length > 0 && (
-              <button onClick={() => setLogs([])} className="flex items-center gap-1 text-[9px] font-bold text-zinc-600 hover:text-rose-300">
+              <button type="button" onClick={() => setLogs([])} className="flex items-center gap-1 text-[9px] font-bold text-zinc-600 hover:text-rose-300">
                 <Trash2 className="h-2.5 w-2.5" /> clear
               </button>
             )}
@@ -958,7 +958,7 @@ export default function App() {
           <div className="w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-[#0d0d13] shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-white/[0.06] p-4">
               <h2 className="flex items-center gap-2 text-sm font-black text-white"><Cpu className="h-4 w-4 text-emerald-400" /> Runtime</h2>
-              <button onClick={() => setShowInfo(false)} className="grid h-7 w-7 place-items-center rounded-lg text-zinc-500 hover:bg-white/5 hover:text-white">
+              <button type="button" onClick={() => setShowInfo(false)} className="grid h-7 w-7 place-items-center rounded-lg text-zinc-500 hover:bg-white/5 hover:text-white">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -983,7 +983,7 @@ export default function App() {
                     ))}
                   </ul>
                 )}
-                <button onClick={refreshModels} className="mt-2 flex items-center gap-1 text-[10px] font-bold text-emerald-400 hover:text-emerald-300">
+                <button type="button" onClick={refreshModels} className="mt-2 flex items-center gap-1 text-[10px] font-bold text-emerald-400 hover:text-emerald-300">
                   <RefreshCw className="h-3 w-3" /> rescan
                 </button>
               </div>
@@ -992,7 +992,7 @@ export default function App() {
               </p>
             </div>
             <div className="flex justify-end border-t border-white/[0.06] p-3">
-              <button onClick={() => setShowInfo(false)} className="rounded-lg bg-emerald-500 px-3 py-1.5 text-[10px] font-bold text-zinc-950 hover:bg-emerald-400">Done</button>
+              <button type="button" onClick={() => setShowInfo(false)} className="rounded-lg bg-emerald-500 px-3 py-1.5 text-[10px] font-bold text-zinc-950 hover:bg-emerald-400">Done</button>
             </div>
           </div>
         </div>
