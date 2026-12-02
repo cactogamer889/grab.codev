@@ -17,6 +17,17 @@ const MIME = {
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
+/* Full browser header set: a bare UA makes Bing answer with a generic SERP for our flagged IP. */
+const BROWSER_HEADERS = {
+  Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
+  "Upgrade-Insecure-Requests": "1",
+  "Sec-Fetch-Dest": "document",
+  "Sec-Fetch-Mode": "navigate",
+  "Sec-Fetch-Site": "none",
+  "Sec-Fetch-User": "?1"
+};
+
 /* ---------------------------------------------------------------- http --- */
 
 function request(target, opts = {}) {
@@ -186,13 +197,75 @@ function parseBing(html) {
 }
 
 async function bing(query) {
-  const res = await request(`https://www.bing.com/search?q=${encodeURIComponent(query)}&setlang=en`);
+  const res = await request(`https://www.bing.com/search?q=${encodeURIComponent(query)}&count=20&setlang=pt-BR&cc=BR`, { headers: { ...BROWSER_HEADERS, 'User-Agent': UA } });
   return parseBing(res.text);
+}
+
+/* ------------------------------------------------------- relevance --- */
+
+const STOP = new Set("the and for with from that this com www http https open source comprar preco preço buy price oferta promoção promocao desconto best melhor official site documentation github 2023 2024 2025 2026 lib library".split(" "));
+
+function tokens(s) {
+  return String(s || "").toLowerCase().match(/[a-z0-9]{2,}/g) || [];
+}
+
+/* Drop rows a search engine served for somebody else query (Bing does this from a flagged IP). */
+function relevant(query, row) {
+  const want = tokens(query).filter((t) => t.length >= 3 && !STOP.has(t));
+  if (!want.length) return true;
+  const hay = (row.title + " " + row.url + " " + (row.snippet || "")).toLowerCase();
+  return want.some((t) => hay.includes(t));
+}
+
+/* ----------------------------------------------------------- searxng --- */
+
+const SEARX = ["https://searx.be", "https://searxng.site"];
+const searxDead = new Map();
+
+function parseSearx(html) {
+  const out = [];
+  const parts = html.split(/<article[^>]*class="[^"]*result[^"]*"[^>]*>/i).slice(1);
+  for (const part of parts) {
+    const link = part.match(/<a[^>]+href="(https?:\/\/[^"]+)"/i);
+    if (!link) continue;
+    const title = (part.match(/<h3[^>]*>([\s\S]*?)<\/h3>/i) || [])[1] || "";
+    const body = (part.match(/<p[^>]*class="[^"]*content[^"]*"[^>]*>([\s\S]*?)<\/p>/i) || [])[1] || "";
+    out.push({
+      source: "web",
+      url: decode(link[1]),
+      title: decode(title.replace(/<[^>]*>/g, "")).trim().slice(0, 200),
+      snippet: decode(body.replace(/<[^>]*>/g, "")).trim().slice(0, 600),
+    });
+  }
+  return out.filter((r) => /^https?:\/\//.test(r.url) && r.title);
+}
+
+/* Public SearXNG instances run the engines from their own IP, which is why this works when DDG/Bing flag ours. */
+async function searx(query) {
+  for (const base of SEARX) {
+    if ((searxDead.get(base) || 0) > Date.now()) continue;
+    let html;
+    try {
+      html = (await request(base + "/search?q=" + encodeURIComponent(query), { timeout: 4000 })).text;
+    } catch {
+      searxDead.set(base, Date.now() + 3600000);
+      continue;
+    }
+    if (/Too Many Requests|rate limit|captcha|Verifying your browser/i.test(html.slice(0, 2000))) {
+      searxDead.set(base, Date.now() + 3600000);
+      continue;
+    }
+    const rows = parseSearx(html);
+    if (rows.length) return rows.slice(0, 10);
+  }
+  return [];
 }
 
 async function webSearch(query) {
   const rows = await ddg(query);
-  return rows.length ? rows : bing(query).catch(() => []);
+  if (rows.length) return rows;
+  const sx = await searx(query).catch(() => []);
+  return sx.length ? sx : bing(query).catch(() => []);
 }
 
 /* ------------------------------------------------------------- repos --- */
@@ -247,16 +320,89 @@ function dedupe(rows) {
   return out;
 }
 
+/* --------------------------------------------------------- registries --- */
+
+/* GitHub/GitLab rate-limit and every search engine flags this IP, but the
+   package registries answer plain HTTP requests - so they are the sources
+   that actually keep this thing working. */
+
+async function npmPackages(query) {
+  try {
+    const res = await request('https://registry.npmjs.org/-/v1/search?text=' + encodeURIComponent(query) + '&size=8');
+    const json = JSON.parse(res.text);
+    return (json.objects || []).map((o) => ({
+      url: o.package.links?.npm || ('https://www.npmjs.com/package/' + o.package.name),
+      title: o.package.name,
+      snippet: o.package.description || '',
+      stars: null,
+      downloads: o.downloads?.monthly ?? null,
+      language: 'JavaScript',
+      updated: (o.package.date || '').slice(0, 10),
+      source: 'npm'
+    }));
+  } catch { return []; }
+}
+
+async function crates(query) {
+  try {
+    const res = await request('https://crates.io/api/v1/crates?q=' + encodeURIComponent(query) + '&per_page=8', {
+      headers: { 'User-Agent': 'grabcodev (local search ui)' }
+    });
+    const json = JSON.parse(res.text);
+    return (json.crates || []).map((c) => ({
+      url: 'https://crates.io/crates/' + c.name,
+      title: c.name,
+      snippet: c.description || '',
+      stars: null,
+      downloads: c.downloads ?? null,
+      language: 'Rust',
+      updated: (c.updated_at || '').slice(0, 10),
+      source: 'crates'
+    }));
+  } catch { return []; }
+}
+
+async function pypi(query) {
+  try {
+    const html = (await request('https://pypi.org/search/?q=' + encodeURIComponent(query))).text;
+    const blocks = html.split('class="package-snippet"').slice(1);
+    const out = [];
+    for (const block of blocks.slice(0, 8)) {
+      const name = block.match(/class="package-snippet__name"[^>]*>([^<]+)</);
+      const href = block.match(/href="(\/project\/[^"]+)"/);
+      const desc = block.match(/class="package-snippet__description"[^>]*>([\s\S]*?)<\//);
+      if (!name || !href) continue;
+      out.push({
+        url: 'https://pypi.org' + href[1],
+        title: decode(name[1]).trim(),
+        snippet: desc ? decode(desc[1].replace(/<[^>]*>/g, '')).trim().slice(0, 220) : '',
+        stars: null,
+        language: 'Python',
+        source: 'pypi'
+      });
+    }
+    return out;
+  } catch { return []; }
+}
+
 async function searchSources(q) {
-  const [gh, gl, web1, web2, web3] = await Promise.all([
+  const [gh, gl, npmRows, crateRows, pypiRows] = await Promise.all([
     github(q),
     gitlab(q),
+    npmPackages(q),
+    crates(q),
+    pypi(q)
+  ]);
+  const known = dedupe([...gh, ...gl, ...npmRows, ...crateRows, ...pypiRows].filter((r) => relevant(q, r)));
+  // the registries answered: no reason to wait on search engines that may be flagged
+  if (known.length >= 10) return known.slice(0, 40);
+  const [web1, web2, web3] = await Promise.all([
     webSearch(`${q} github open source`),
     webSearch(q),
     webSearch(`${q} documentation official site`)
   ]);
   // repos first (they carry stars/license), then the open web
-  return dedupe([...gh, ...gl, ...web1, ...web2, ...web3]).slice(0, 40);
+  return dedupe([...known, ...web1, ...web2, ...web3].filter((r) => relevant(q, r))).slice(0, 40);
 }
 
 async function searchShopping(q) {
@@ -265,7 +411,7 @@ async function searchShopping(q) {
     webSearch(`${q} buy price`),
     webSearch(`${q} promoção oferta desconto`)
   ]);
-  return dedupe([...a, ...b, ...c]).slice(0, 30);
+  return dedupe([...a, ...b, ...c].filter((r) => relevant(q, r))).slice(0, 30);
 }
 
 const CACHE_TTL = 90 * 1000;
@@ -397,4 +543,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { searchSources, searchShopping, webSearch, ddg, ddgLite, ddgHtml, bing, github, gitlab, parseDdg, parseBing, lmModels };
+module.exports = { searchSources, searchShopping, webSearch, ddg, ddgLite, ddgHtml, bing, searx, parseSearx, relevant, npmPackages, crates, pypi, github, gitlab, parseDdg, parseBing, lmModels };

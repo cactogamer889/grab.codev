@@ -8,7 +8,8 @@ structure — stars, license, pros/cons, prices when the snippet actually has on
 
 - **Sources mode** — libraries, frameworks, tools, docs, APIs, databases, AI projects
 - **Shopping mode** — products across stores, with price only when the page shows one
-- **Real results only** — every card comes from a real search result; the model never invents URLs, prices, ratings or star counts
+- **Real results only** — every card comes from a real API/web result; the model never invents URLs, prices, ratings or star counts
+- **Sources that answer bots** — GitHub, GitLab, npm, crates.io and PyPI are the primary sources, so the app keeps working when search engines throttle the IP
 - **Auto model detection** — reads LM Studio's `/api/v0/models` and uses whatever model is loaded; waits for one instead of loading models behind your back
 - **No client-side limits** — no timeout, no `max_tokens`, no `temperature`: LM Studio decides
 - **Grades degrade, never break** — the model's JSON is an enrichment layer: if it answers with one item, the real results still fill the grid
@@ -16,7 +17,8 @@ structure — stars, license, pros/cons, prices when the snippet actually has on
 ## How it works
 
 1. Query goes to `/api/search` (90s cache per query+mode)
-2. Server fetches: GitHub API, GitLab API, DuckDuckGo Lite (with Bing HTML as the fallback when DDG throttles the IP)
+2. Server fetches GitHub + GitLab + npm + crates.io + PyPI; if fewer than 10 results it also tries DuckDuckGo Lite, Bing HTML and public SearXNG instances
+   Every web row must share a word with the query, so a throttled engine returning somebody else SERP shows nothing instead of junk
 3. Top 20 results go to the loaded LM Studio model (`/v1/chat/completions`, streamed by your machine, no timeout)
 4. The JSON the model returns is merged with the raw results and rendered
 
@@ -25,7 +27,7 @@ structure — stars, license, pros/cons, prices when the snippet actually has on
 - **Frontend:** React 19 + Vite 7 + Tailwind 4 + lucide-react
 - **Backend:** Node.js, http module only, zero runtime dependencies
 - **AI:** LM Studio, OpenAI-compatible API on `http://127.0.0.1:1234`
-- **Search:** DuckDuckGo Lite (POST) → Bing HTML fallback, GitHub REST, GitLab REST
+- **Search:** GitHub REST, GitLab REST, npm registry, crates.io, PyPI (HTML), DuckDuckGo Lite → Bing HTML → SearXNG (best effort, relevance-gated)
 
 ## Quick start
 
@@ -54,6 +56,13 @@ node server.js
 | `GET /api/models` | LM Studio state: `{ online, model, loadedModel, models[] }` |
 | `GET /api/search?q=…&mode=sources\|shopping` | `{ results[], cached }` |
 | `ALL /v1/*` | transparent proxy to LM Studio (no timeout injected) |
+
+## Why a search can come back empty
+
+DuckDuckGo and Bing answer a flagged IP with an empty or generic SERP, and public
+SearXNG instances sit behind an antibot page. The registries are not affected, so
+code/library queries always work; a shopping query can legitimately return nothing
+and the UI says so instead of showing unrelated pages.
 
 ## Model notes
 

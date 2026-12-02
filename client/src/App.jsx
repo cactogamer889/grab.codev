@@ -330,7 +330,7 @@ export default function App() {
     try {
       /* 1. real web results */
       setPhase('searching');
-      log('search', 'DuckDuckGo + GitHub + GitLab…');
+      log('search', 'GitHub + GitLab + registries + web…');
       const webRes = await fetch(`/api/search?q=${encodeURIComponent(q)}&mode=${mode}`, { signal: controller.signal });
       const webData = await webRes.json();
       const web = webData.results || [];
@@ -419,8 +419,11 @@ export default function App() {
       setResults(merged);
       setPhase('done');
       if (!fromAi.length) {
-        setError('The model returned no usable JSON, so the real results are shown unranked. A bigger model ranks them better.');
-        log('error', `${merged.length} raw results shown — model output was not usable`);
+        // the model is an enrichment layer: unusable JSON is not an error the user must see
+        log('warn', `${merged.length} raw results shown — model output was not usable`);
+        setError(merged.length ? null : mode === 'shopping'
+          ? 'No store answered this query right now. The search engines are throttling this IP — try again in a few minutes.'
+          : 'No source answered this query right now. Try again in a few minutes.');
       } else {
         log('result', `${fromAi.length} ranked by the model, ${merged.length - fromAi.length} raw, ${merged.length} shown`);
       }
@@ -516,7 +519,7 @@ export default function App() {
                     <X className="h-3.5 w-3.5" />
                   </button>
                 ) : (
-                  <button type="button" KEEPSUBMIT disabled={!query.trim()} className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500 text-zinc-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-zinc-500" title="Search">
+                  <button type="submit" disabled={!query.trim()} className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500 text-zinc-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-zinc-500" title="Search">
                     <ArrowUpRight className="h-4 w-4" />
                   </button>
                 )}
@@ -554,7 +557,7 @@ export default function App() {
               ))}
             </div>
             <span className="text-[10px] font-semibold text-zinc-600">
-              {mode === 'sources' ? 'DuckDuckGo / Bing · GitHub · GitLab' : 'DuckDuckGo / Bing · 16+ stores'} · structured by your local model
+              {mode === 'sources' ? 'GitHub · GitLab · npm · crates · PyPI · web' : 'web stores · prices when the page shows one'} · structured by your local model
             </span>
             <div className="ml-auto flex items-center gap-2 md:hidden">
               <Dot tone={statusTone} />
