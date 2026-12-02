@@ -57,6 +57,14 @@ node server.js
 | `GET /api/search?q=…&mode=sources\|shopping` | `{ results[], cached }` |
 | `ALL /v1/*` | transparent proxy to LM Studio (no timeout injected) |
 
+## Shopping
+
+Shopping reads the KaBuM! catalog API (their own storefront endpoint): real
+titles, prices, list prices, discounts, stock, ratings and sellers. Rows that only
+partially match the query are tagged **similar**, so an out-of-catalog product
+shows close models instead of unrelated pages. Prices come straight from the store,
+so this mode answers in under a second and never calls the model.
+
 ## Why a search can come back empty
 
 DuckDuckGo and Bing answer a flagged IP with an empty or generic SERP, and public

@@ -206,7 +206,16 @@ async function bing(query) {
 const STOP = new Set("the and for with from that this com www http https open source comprar preco preço buy price oferta promoção promocao desconto best melhor official site documentation github 2023 2024 2025 2026 lib library".split(" "));
 
 function tokens(s) {
-  return String(s || "").toLowerCase().match(/[a-z0-9]{2,}/g) || [];
+  return String(s || "").toLowerCase().match(/[a-z]+|[0-9]+/g) || [];
+}
+
+/* Product titles repeat the query; a long title that contains every word is a hit. */
+function matchesItem(query, item) {
+  const want = tokens(query).filter((t) => t.length >= 2 && !STOP.has(t));
+  if (!want.length) return "exact";
+  const hay = (item.title + " " + (item.category || "")).toLowerCase();
+  if (want.every((t) => hay.includes(t))) return "exact";
+  return want.some((t) => t.length >= 3 && hay.includes(t)) ? "similar" : null;
 }
 
 /* Drop rows a search engine served for somebody else query (Bing does this from a flagged IP). */
@@ -405,13 +414,68 @@ async function searchSources(q) {
   return dedupe([...known, ...web1, ...web2, ...web3].filter((r) => relevant(q, r))).slice(0, 40);
 }
 
+const KABUM_API = "https://servicespub.prod.api.aws.grupokabum.com.br/catalog/v2/products";
+
+function brl(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const [int, dec] = n.toFixed(2).split(".");
+  return "R$ " + int.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + dec;
+}
+
+function cleanText(html) {
+  return decode(String(html || "").replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim());
+}
+
+/* KaBuM! serves its own storefront through this catalog endpoint: real titles,
+   real prices, real stock. Search engines flag this IP, this does not. */
+async function kabum(query) {
+  let json;
+  try {
+    const res = await request(KABUM_API + "?query=" + encodeURIComponent(query) + "&page_size=24&page_number=1", {
+      headers: { ...BROWSER_HEADERS, Accept: "application/json", Referer: "https://www.kabum.com.br/" },
+      timeout: 9000
+    });
+    json = JSON.parse(res.text);
+  } catch { return []; }
+
+  return (json.data || []).map(({ id, attributes: a }) => {
+    const price = Number(a.price_with_discount || a.price);
+    const list = Number(a.old_price) || (a.discount_percentage ? Number(a.price) : 0);
+    const stock = Number(a.stock) || 0;
+    const seller = a.marketplace && a.marketplace.seller_name;
+    return {
+      url: "https://www.kabum.com.br/produto/" + id + "/" + (a.product_link || ""),
+      title: a.title,
+      snippet: cleanText(a.description).slice(0, 260),
+      category: (a.menu || "").split("/").filter(Boolean).pop() || "store",
+      store: seller ? "KaBuM! · " + seller : "KaBuM!",
+      price: brl(price),
+      originalPrice: list > price ? brl(list) : null,
+      discount: list > price ? "-" + Math.round((1 - price / list) * 100) + "%" : null,
+      rating: Number(a.average_of_ratings) || null,
+      free_shipping: !!a.has_free_shipping,
+      availability: a.available ? (stock > 0 && stock <= 3 ? "low_stock" : "in_stock") : "unknown",
+      condition: /\busad[oa]\b/i.test(a.title + " " + (a.menu || "")) ? "used" : "new",
+      tags: [a.max_installment, a.warranty].filter((t) => typeof t === "string" && t && t !== "Sem Garantia").slice(0, 2),
+      source: "kabum"
+    };
+  }).filter((r) => r.title && r.price);
+}
+
 async function searchShopping(q) {
-  const [a, b, c] = await Promise.all([
-    webSearch(`${q} comprar preço`),
-    webSearch(`${q} buy price`),
-    webSearch(`${q} promoção oferta desconto`)
-  ]);
-  return dedupe([...a, ...b, ...c].filter((r) => relevant(q, r))).slice(0, 30);
+  const rows = await kabum(q);
+  const exact = [];
+  const close = [];
+  for (const row of rows) {
+    const kind = matchesItem(q, row);
+    if (kind === "exact") exact.push(row);
+    else if (kind === "similar") close.push({ ...row, tags: [...row.tags, "similar"] });
+  }
+  if (exact.length || close.length) return dedupe([...exact, ...close]).slice(0, 24);
+  // the store has nothing: fall back to whatever the open web will admit
+  const web = await webSearch(`${q} comprar preço`).catch(() => []);
+  return dedupe(web.filter((r) => relevant(q, r))).slice(0, 12);
 }
 
 const CACHE_TTL = 90 * 1000;
@@ -543,4 +607,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { searchSources, searchShopping, webSearch, ddg, ddgLite, ddgHtml, bing, searx, parseSearx, relevant, npmPackages, crates, pypi, github, gitlab, parseDdg, parseBing, lmModels };
+module.exports = { searchSources, searchShopping, kabum, matchesItem, webSearch, ddg, ddgLite, ddgHtml, bing, searx, parseSearx, relevant, npmPackages, crates, pypi, github, gitlab, parseDdg, parseBing, lmModels };

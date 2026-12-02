@@ -330,12 +330,22 @@ export default function App() {
     try {
       /* 1. real web results */
       setPhase('searching');
-      log('search', 'GitHub + GitLab + registries + web…');
+      log('search', mode === 'shopping' ? 'KaBuM! catalog…' : 'GitHub + GitLab + registries + web…');
       const webRes = await fetch(`/api/search?q=${encodeURIComponent(q)}&mode=${mode}`, { signal: controller.signal });
       const webData = await webRes.json();
       const web = webData.results || [];
       const webIndex = new Map(web.map((r) => [(r.url || '').replace(/[/?#].*$/, ''), r]));
       log('search', `${web.length} results${webData.cached ? ' (cache)' : ''}`);
+
+      if (mode === 'shopping' && web.some((r) => r.price)) {
+        const items = web
+          .map((r, i) => normalizeResult({ ...r, description: r.snippet, category: r.category || 'store' }, i, mode, webIndex))
+          .filter(Boolean);
+        setResults(items.slice(0, 24));
+        setPhase('done');
+        log('result', items.length + ' store listings' + (webData.cached ? ' (cache)' : '') + ' — no model needed for prices');
+        return;
+      }
 
       if (!web.length) {
         setPhase('done');
@@ -406,8 +416,9 @@ export default function App() {
         .filter((r) => !seen.has(r.url))
         .map((r, i) => normalizeResult(
           {
+            ...r,
             title: r.title, url: r.url, description: r.snippet,
-            category: mode === 'shopping' ? 'store' : guessCategory(r.url),
+            category: r.category || (mode === 'shopping' ? 'store' : guessCategory(r.url)),
             stars: r.stars, language: r.language, source: r.source,
           },
           i, mode, webIndex
@@ -422,7 +433,7 @@ export default function App() {
         // the model is an enrichment layer: unusable JSON is not an error the user must see
         log('warn', `${merged.length} raw results shown — model output was not usable`);
         setError(merged.length ? null : mode === 'shopping'
-          ? 'No store answered this query right now. The search engines are throttling this IP — try again in a few minutes.'
+          ? 'KaBuM! has no listing for that — try a broader product name.'
           : 'No source answered this query right now. Try again in a few minutes.');
       } else {
         log('result', `${fromAi.length} ranked by the model, ${merged.length - fromAi.length} raw, ${merged.length} shown`);
@@ -557,7 +568,7 @@ export default function App() {
               ))}
             </div>
             <span className="text-[10px] font-semibold text-zinc-600">
-              {mode === 'sources' ? 'GitHub · GitLab · npm · crates · PyPI · web' : 'web stores · prices when the page shows one'} · structured by your local model
+              {mode === 'sources' ? 'GitHub · GitLab · npm · crates · PyPI · web' : 'KaBuM! listings · real prices and stock'} · structured by your local model
             </span>
             <div className="ml-auto flex items-center gap-2 md:hidden">
               <Dot tone={statusTone} />
